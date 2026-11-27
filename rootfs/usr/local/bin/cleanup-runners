@@ -12,15 +12,12 @@
 VERSION="202610051200-git"
 set -eo pipefail
 
-RUNNER_CLEANUP_UNTIL="${RUNNER_CLEANUP_UNTIL:-72h}"
-RUNNER_CLEANUP_DISK_PERCENT="${RUNNER_CLEANUP_DISK_PERCENT:-80}"
-RUNNER_CLEANUP_DOCKER_DIR="${RUNNER_CLEANUP_DOCKER_DIR:-/data/docker}"
+RUNNER_CLEANUP_UNTIL="${RUNNER_CLEANUP_UNTIL:-6h}"
+RUNNER_CLEANUP_MIN_FREE_MB="${RUNNER_CLEANUP_MIN_FREE_MB:-204800}"
+RUNNER_CLEANUP_DOCKER_DIR="${RUNNER_CLEANUP_DOCKER_DIR:-}"
 RUNNER_CLEANUP_ACT_CACHE_DAYS="${RUNNER_CLEANUP_ACT_CACHE_DAYS:-7}"
 RUNNER_CLEANUP_ACT_CACHE_DIRS="${RUNNER_CLEANUP_ACT_CACHE_DIRS:-$HOME/.cache/act /root/.cache/act}"
 RUNNER_CLEANUP_LOG_FILE="${RUNNER_CLEANUP_LOG_FILE:-/data/logs/act_runner/cleanup.log}"
-if ! [[ "$RUNNER_CLEANUP_DISK_PERCENT" =~ ^(100|[0-9]{1,2})$ ]]; then
-	RUNNER_CLEANUP_DISK_PERCENT=80
-fi
 
 __log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >>"$RUNNER_CLEANUP_LOG_FILE" 2>&1; }
 __prune() {
@@ -31,9 +28,6 @@ __prune() {
 		__log "FAILED: $* :: $output"
 	fi
 }
-__disk_percent() {
-	df -P "$1" 2>/dev/null | awk 'NR==2 {gsub("%", "", $5); print $5}'
-}
 __help() {
 	cat <<'EOF'
 Usage: cleanup-runners [--help|--version]
@@ -42,9 +36,9 @@ Prune stale Docker runner resources, build cache, images, and act runner
 cache entries. Only explicitly dangling volumes matching the act- prefix are removed.
 
 Environment:
-  RUNNER_CLEANUP_UNTIL           Docker prune age (default: 72h)
-  RUNNER_CLEANUP_DISK_PERCENT    Image cleanup threshold (default: 80)
-  RUNNER_CLEANUP_DOCKER_DIR      Docker data path (default: /data/docker)
+  RUNNER_CLEANUP_UNTIL           Docker prune age (default: 6h)
+  RUNNER_CLEANUP_MIN_FREE_MB     Free MiB below which unused images are removed (default: 204800)
+  RUNNER_CLEANUP_DOCKER_DIR      Docker data path (default: ask docker)
   RUNNER_CLEANUP_ACT_CACHE_DAYS  Cache age in days (default: 7)
   RUNNER_CLEANUP_ACT_CACHE_DIRS  Space-separated act cache directories
   RUNNER_CLEANUP_LOG_FILE        Cleanup log path
@@ -76,10 +70,11 @@ else
 	fi
 	__prune docker builder prune -af --filter "until=$RUNNER_CLEANUP_UNTIL"
 	__prune docker image prune -f --filter "until=$RUNNER_CLEANUP_UNTIL"
-	disk_used="$(__disk_percent "$RUNNER_CLEANUP_DOCKER_DIR" || true)"
-	if [[ "$disk_used" =~ ^[0-9]+$ ]] && [ "$disk_used" -ge "$RUNNER_CLEANUP_DISK_PERCENT" ]; then
-		__log "$RUNNER_CLEANUP_DOCKER_DIR is ${disk_used}% used (limit ${RUNNER_CLEANUP_DISK_PERCENT}%), removing unused images"
-		__prune docker image prune -af --filter "until=$RUNNER_CLEANUP_UNTIL"
+	docker_dir="${RUNNER_CLEANUP_DOCKER_DIR:-$(docker info -f '{{.DockerRootDir}}' 2>/dev/null || true)}"
+	free_mb="$(df -Pm "${docker_dir:-/var/lib/docker}" 2>/dev/null | awk 'NR==2 {print $4}' || true)"
+	if [[ "$free_mb" =~ ^[0-9]+$ ]] && [ "$free_mb" -lt "$RUNNER_CLEANUP_MIN_FREE_MB" ]; then
+		__log "${docker_dir:-/var/lib/docker} has ${free_mb} MiB free (limit ${RUNNER_CLEANUP_MIN_FREE_MB}), removing unused images"
+		__prune docker image prune -af
 	fi
 fi
 
