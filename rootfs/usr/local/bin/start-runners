@@ -186,6 +186,12 @@ __register_runner() {
 			return 1
 		fi
 	fi
+	# .runner stores the server address from registration; refresh it every start so an address
+	# baked in earlier (127.0.0.1 or a stale container IP) does not outlive the current SERVER_ADDRESS
+	if [ -f "$runner_dir/.runner" ] && ! grep -q -F -- "\"address\": \"$SERVER_ADDRESS\"" "$runner_dir/.runner"; then
+		__log "Updating $runner_name server address to $SERVER_ADDRESS"
+		sed -i "s|\"address\": *\"[^\"]*\"|\"address\": \"$SERVER_ADDRESS\"|" "$runner_dir/.runner"
+	fi
 	__log "Runner $runner_name registered"
 }
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
