@@ -6,7 +6,7 @@
   "pidfile": "/tmp/docker.pid",
   "cgroup-parent": "/docker",
   "storage-driver": "vfs",
-  "insecure-registries": ["localhost"],
+  "insecure-registries": ["localhost", "10.0.0.0/8"],
   "features": {
     "containerd-snapshotter": false
   },

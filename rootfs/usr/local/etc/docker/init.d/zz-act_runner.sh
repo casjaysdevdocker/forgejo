@@ -510,6 +510,13 @@ __pre_execute() {
 	local exitCode=0
 	# set hostname
 	local sysname="${SERVER_NAME:-${FULL_DOMAIN_NAME:-$HOSTNAME}}"
+	# Job containers run as a non-root user (uid 1001 in catthehacker images); the nested docker
+	# socket is root:docker 0660, so every docker step in a job fails with "permission denied".
+	# The socket only exists inside this privileged container, so open it once dockerd is up.
+	local _sock_tries=0
+	while [ ! -S /var/run/docker.sock ] && [ $_sock_tries -lt 30 ]; do _sock_tries=$((_sock_tries + 1)); sleep 1; done
+	[ -S /var/run/docker.sock ] && chmod 0666 /var/run/docker.sock
+	unset _sock_tries
 	# execute if directories is empty
 	# __is_dir_empty "$CONF_DIR" && true
 	# - - - - - - - - - - - - - - - - - - - - - - - - -

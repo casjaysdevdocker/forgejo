@@ -293,6 +293,16 @@ __execute_prerun() {
 	# Define environment
 	local hostname=${HOSTNAME}
 	# Define actions/commands
+	# vfs copies every layer in full, so pulling a large job image (catthehacker full-latest is
+	# over 50GB) stalls every job at its setup step. On a fresh /var/lib/docker backed by a real
+	# filesystem (a named volume or bind mount) use overlay2 instead; existing vfs data is kept.
+	if [ -f "$CONF_DIR/daemon.json" ] && grep -q -- '"storage-driver": "vfs"' "$CONF_DIR/daemon.json"; then
+		if [ ! -d /var/lib/docker/vfs ] && [ ! -d /var/lib/docker/overlay2 ]; then
+			case "$(stat -f -c %T /var/lib/docker 2>/dev/null)" in
+			xfs | ext2/ext3 | ext4 | btrfs) sed -i 's|"storage-driver": "vfs"|"storage-driver": "overlay2"|' "$CONF_DIR/daemon.json" ;;
+			esac
+		fi
+	fi
 
 	# allow custom functions
 	if builtin type -t __execute_prerun_local | grep -q -- 'function'; then __execute_prerun_local; fi
