@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-##@Version           :  202609030524-git
+##@Version           :  202612230654-git
 # @@Author           :  Jason Hempstead
 # @@Contact          :  git-admin@casjaysdev.pro
 # @@License          :  LICENSE.md
@@ -20,7 +20,7 @@
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # shellcheck disable=SC1001,SC1003,SC2001,SC2003,SC2016,SC2031,SC2090,SC2115,SC2120,SC2155,SC2199,SC2229,SC2317,SC2329
 # - - - - - - - - - - - - - - - - - - - - - - - - -
-VERSION="202609030524-git"
+VERSION="202612230654-git"
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 # setup debugging - https://www.gnu.org/software/bash/manual/html_node/The-Set-Builtin.html
 if [ -f "/config/.debug" ] && [ -z "$DEBUGGER_OPTIONS" ]; then
@@ -189,7 +189,7 @@ __get_pid() {
 __format_variables() {
   local input="${*//,/ }"
   [[ "$input" =~ [^[:space:]] ]] || return 0
-  printf '%s\n' $input | sort -Ru | tr '\n' ' '
+  printf '%s\n' $input | sort -u | tr '\n' ' '
 }
 # - - - - - - - - - - - - - - - - - - - - - - - - -
 __clean_variables() {
@@ -418,7 +418,7 @@ __update_ssl_certs() {
     mkdir -p /etc/ssl
     [ -f "$SSL_CA" ] && cp -Rf "$SSL_CA" "/etc/ssl/$SSL_CA"
     [ -f "$SSL_KEY" ] && cp -Rf "$SSL_KEY" "/etc/ssl/$SSL_KEY"
-    [ -f "$SSL_CERT" ] && cp -Rf "$SSL_CERT" "/etc/ssl/$SSL_CERT"
+    if [ -f "$SSL_CERT" ]; then cp -Rf "$SSL_CERT" "/etc/ssl/$SSL_CERT"; fi
   fi
 }
 # - - - - - - - - - - - - - - - - - - - - - - - - -
